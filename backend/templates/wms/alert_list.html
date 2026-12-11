@@ -1,0 +1,26 @@
+{% extends "wms/base.html" %}
+{% block title %}库存预警 - 仓库管理系统{% endblock %}
+{% block content %}
+<h3 class="mb-3">库存预警</h3>
+<p>
+  <a class="btn btn-sm btn-outline-danger {% if only_open %}active{% endif %}" href="?status=open">只看未恢复</a>
+  <a class="btn btn-sm btn-outline-secondary {% if not only_open %}active{% endif %}" href="?">全部</a>
+</p>
+<table class="table table-striped table-hover bg-white">
+  <thead><tr><th>商品</th><th>仓库</th><th>预警类型</th><th>触发库存</th><th>状态</th><th>时间</th></tr></thead>
+  <tbody>
+  {% for a in alerts %}
+    <tr>
+      <td>{{ a.product.name }}</td>
+      <td>{{ a.warehouse.name }}</td>
+      <td>{% if a.alert_type == "shortage" %}<span class="badge bg-danger">缺货</span>{% else %}<span class="badge bg-warning text-dark">积压</span>{% endif %}</td>
+      <td>{{ a.quantity }}</td>
+      <td>{% if a.status == "open" %}<span class="badge bg-danger">未恢复</span>{% else %}<span class="badge bg-success">已恢复</span>{% endif %}</td>
+      <td>{{ a.created_at|date:"Y-m-d H:i" }}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="6" class="text-center text-muted">暂无预警记录</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

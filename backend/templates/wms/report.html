@@ -1,0 +1,21 @@
+{% extends "wms/base.html" %}
+{% block title %}统计报表 - 仓库管理系统{% endblock %}
+{% block content %}
+<h3 class="mb-3">收发存汇总报表</h3>
+<div class="card p-3 mb-4"><h6>各商品当前库存</h6><div id="reportChart" style="height:320px"></div></div>
+<table class="table table-striped table-hover bg-white">
+  <thead><tr><th>商品</th><th>单位</th><th>累计入库</th><th>累计出库</th><th>当前库存</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr><td>{{ r.product.name }}</td><td>{{ r.product.unit }}</td><td>{{ r.inflow }}</td><td>{{ r.outflow }}</td><td><strong>{{ r.total }}</strong></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<script>
+const c = echarts.init(document.getElementById('reportChart'));
+c.setOption({
+  tooltip: {}, xAxis: {type: 'category', data: {{ names|safe }}, axisLabel:{rotate:15}},
+  yAxis: {type: 'value'}, series: [{type: 'bar', data: {{ totals|safe }}, itemStyle:{color:'#0d6efd'}}]
+});
+</script>
+{% endblock %}

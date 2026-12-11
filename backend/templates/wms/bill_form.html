@@ -1,0 +1,61 @@
+{% extends "wms/base.html" %}
+{% block title %}新建单据 - 仓库管理系统{% endblock %}
+{% block content %}
+<h3 class="mb-3">新建入库/出库单</h3>
+{% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+<form method="post" enctype="multipart/form-data" class="card p-4 bg-white" style="max-width:720px">
+  {% csrf_token %}
+  <div class="row g-3">
+    <div class="col-md-6">
+      <label class="form-label">单据类型</label>
+      <select class="form-select" name="bill_type">
+        <option value="in">入库</option>
+        <option value="out">出库</option>
+      </select>
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">仓库</label>
+      <select class="form-select" name="warehouse">
+        {% for w in warehouses %}<option value="{{ w.id }}">{{ w.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">供应商（入库）</label>
+      <select class="form-select" name="supplier">
+        <option value="">— 无 —</option>
+        {% for s in suppliers %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">客户名称（出库）</label>
+      <input class="form-control" name="customer_name">
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">商品</label>
+      <select class="form-select" name="product">
+        {% for p in products %}<option value="{{ p.id }}">{{ p.code }} {{ p.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">库位</label>
+      <select class="form-select" name="location">
+        {% for w in warehouses %}
+          {% for l in w.locations.all %}<option value="{{ l.id }}">{{ w.code }}-{{ l.code }}</option>{% endfor %}
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">数量</label>
+      <input class="form-control" type="number" name="quantity" min="1" value="1">
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">附件（存入 MinIO）</label>
+      <input class="form-control" type="file" name="attachment">
+    </div>
+    <div class="col-12">
+      <button class="btn btn-primary">提交</button>
+      <a class="btn btn-outline-secondary" href="{% url 'wms:bill_list' %}">返回</a>
+    </div>
+  </div>
+</form>
+{% endblock %}

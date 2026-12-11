@@ -1,0 +1,33 @@
+{% extends "wms/base.html" %}
+{% block title %}库存查询 - 仓库管理系统{% endblock %}
+{% block content %}
+<h3 class="mb-3">库存查询</h3>
+<form class="row g-2 mb-3" method="get">
+  <div class="col-auto"><input class="form-control" name="product" placeholder="商品名称" value="{{ product_q }}"></div>
+  <div class="col-auto">
+    <select class="form-select" name="warehouse">
+      <option value="">全部仓库</option>
+      {% for w in warehouses %}<option value="{{ w.id }}" {% if warehouse_id == w.id|stringformat:"s" %}selected{% endif %}>{{ w.name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-auto"><button class="btn btn-primary">查询</button></div>
+</form>
+<p class="text-muted small">库存数量优先从 Redis 缓存读取（cache-aside），库存变动后自动失效回源 MySQL。</p>
+<table class="table table-striped table-hover bg-white">
+  <thead><tr><th>商品编码</th><th>商品名称</th><th>仓库</th><th>库位</th><th>库存数量</th><th>更新时间</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td>{{ r.stock.product.code }}</td>
+      <td>{{ r.stock.product.name }}</td>
+      <td>{{ r.stock.warehouse.name }}</td>
+      <td>{{ r.stock.location.code }}</td>
+      <td><strong>{{ r.cached_qty }}</strong></td>
+      <td>{{ r.stock.updated_at|date:"Y-m-d H:i" }}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="6" class="text-center text-muted">暂无库存记录</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
