@@ -1,6 +1,13 @@
 """Development-only settings (debug toolbar, etc.)."""
 
 from .base import INSTALLED_APPS, MIDDLEWARE
+from .third_party import STORAGES
+
+# 开发环境：静态文件（admin CSS 等）由 runserver 本地提供，媒体文件（附件/备份）仍走 MinIO。
+STORAGES = {
+    **STORAGES,
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
 
 INSTALLED_APPS = [
     *INSTALLED_APPS,

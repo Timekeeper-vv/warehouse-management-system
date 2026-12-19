@@ -1,29 +1,88 @@
 {% extends "wms/base.html" %}
 {% block title %}业务单据 - 仓库管理系统{% endblock %}
+{% block page_title %}业务单据{% endblock %}
 {% block content %}
-<h3 class="mb-3">业务单据</h3>
-<p><a class="btn btn-primary" href="{% url 'wms:bill_create' %}">+ 新建入库/出库单</a></p>
-<table class="table table-striped table-hover bg-white align-middle">
-  <thead><tr><th>单号</th><th>类型</th><th>状态</th><th>仓库</th><th>申请人</th><th>附件</th><th>创建时间</th><th>操作</th></tr></thead>
-  <tbody>
-  {% for b in bills %}
-    <tr>
-      <td>{{ b.bill_no }}</td>
-      <td>{% if b.bill_type == "in" %}入库{% elif b.bill_type == "out" %}出库{% else %}{{ b.get_bill_type_display }}{% endif %}</td>
-      <td>{% if b.status == "done" %}<span class="badge bg-success">已完成</span>{% elif b.status == "pending_handle" %}<span class="badge bg-warning text-dark">待办理</span>{% else %}<span class="badge bg-secondary">{{ b.get_status_display }}</span>{% endif %}</td>
-      <td>{{ b.warehouse.name }}</td>
-      <td>{{ b.applicant.username }}</td>
-      <td>{% if b.attachment %}<a href="{{ b.attachment.url }}" target="_blank">查看</a>{% else %}-{% endif %}</td>
-      <td>{{ b.created_at|date:"Y-m-d H:i" }}</td>
-      <td>
-        {% if b.status == "pending_handle" %}
-        <form method="post" action="{% url 'wms:bill_handle' b.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-success">办理</button></form>
-        {% else %}-{% endif %}
-      </td>
-    </tr>
-  {% empty %}
-    <tr><td colspan="8" class="text-center text-muted">暂无单据</td></tr>
-  {% endfor %}
-  </tbody>
-</table>
+
+<div class="page-head">
+  <div>
+    <h2>业务单据</h2>
+    <div class="lead">入库 / 出库 / 调拨 / 盘点单据的统一管理</div>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary" href="{% url 'wms:excel_export_bills' %}"><i class="bi bi-download me-1"></i>导出 Excel</a>
+    <a class="btn btn-primary" href="{% url 'wms:bill_create' %}"><i class="bi bi-plus-lg me-1"></i>新建单据</a>
+  </div>
+</div>
+
+<form class="filter-bar panel mb-3" method="get">
+  <select class="form-select" name="status">
+    <option value="">全部状态</option>
+    {% for code, label in status_choices %}
+    <option value="{{ code }}" {% if status == code %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <button class="btn btn-primary" type="submit"><i class="bi bi-funnel me-1"></i>筛选</button>
+  <a class="btn btn-outline-secondary" href="{% url 'wms:bill_list' %}">重置</a>
+  <span class="filter-sep ms-auto">共 {{ total }} 张单据</span>
+</form>
+
+<div class="card">
+  <div class="card-b" style="padding:0">
+    <div class="table-responsive">
+      <table class="table">
+        <thead><tr><th>单号</th><th>类型</th><th>状态</th><th>仓库</th><th>申请人</th><th>附件</th><th>创建时间</th><th class="text-end">操作</th></tr></thead>
+        <tbody>
+        {% for b in bills %}
+          <tr>
+            <td><a class="fw-semibold link-primary text-decoration-none" href="{% url 'wms:bill_detail' b.pk %}" title="查看单据明细">{{ b.bill_no }}</a></td>
+            <td>
+              {% if b.bill_type == "in" %}<span class="badge badge-success-soft"><i class="bi bi-box-arrow-in-down me-1"></i>入库</span>
+              {% elif b.bill_type == "out" %}<span class="badge badge-soft"><i class="bi bi-box-arrow-up me-1"></i>出库</span>
+              {% elif b.bill_type == "transfer" %}<span class="badge badge-neutral-soft"><i class="bi bi-arrow-left-right me-1"></i>调拨</span>
+              {% else %}<span class="badge badge-warning-soft"><i class="bi bi-clipboard-check me-1"></i>盘点</span>{% endif %}
+            </td>
+            <td>
+              {% if b.status == "done" %}<span class="badge badge-success-soft">已完成</span>
+              {% elif b.status == "pending_handle" %}<span class="badge badge-warning-soft">待办理</span>
+              {% elif b.status == "pending_approval" %}<span class="badge badge-warning-soft">待审批</span>
+              {% elif b.status == "rejected" %}<span class="badge badge-danger-soft">已驳回</span>
+              {% elif b.status == "cancelled" %}<span class="badge badge-neutral-soft">已取消</span>
+              {% else %}<span class="badge badge-neutral-soft">{{ b.get_status_display }}</span>{% endif %}
+            </td>
+            <td>{% if b.warehouse %}{{ b.warehouse.name }}{% else %}-{% endif %}</td>
+            <td>{{ b.applicant.username }}</td>
+            <td>{% if b.attachment %}<a class="icon-btn" style="width:32px;height:32px" href="{{ b.attachment.url }}" target="_blank" title="查看附件"><i class="bi bi-paperclip"></i></a>{% else %}<span class="text-muted">-</span>{% endif %}</td>
+            <td class="text-muted">{{ b.created_at|date:"Y-m-d H:i" }}</td>
+            <td class="text-end">
+              {% if b.status == "pending_approval" %}
+              <form method="post" action="{% url 'wms:bill_reject' b.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit" title="驳回"><i class="bi bi-x"></i></button></form>
+              <form method="post" action="{% url 'wms:bill_approve' b.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-success" type="submit"><i class="bi bi-check2 me-1"></i>审批</button></form>
+              {% elif b.status == "pending_handle" %}
+              <form method="post" action="{% url 'wms:bill_handle' b.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-success"><i class="bi bi-check2 me-1"></i>办理</button></form>
+              {% else %}<span class="text-muted small">—</span>{% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="8"><div class="empty-state"><i class="bi bi-receipt"></i>暂无业务单据</div></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+{% if total_pages > 1 %}
+<nav class="mt-3">
+  <ul class="pagination justify-content-end mb-0">
+    {% if page > 1 %}<li class="page-item"><a class="page-link" href="?page={{ page|add:'-1' }}&status={{ status }}">上一页</a></li>{% endif %}
+    {% for p in page_range %}
+      {% if p == page %}<li class="page-item active"><span class="page-link">{{ p }}</span></li>
+      {% elif p > page|add:"-3" and p < page|add:"3" %}<li class="page-item"><a class="page-link" href="?page={{ p }}&status={{ status }}">{{ p }}</a></li>
+      {% endif %}
+    {% endfor %}
+    {% if page < total_pages %}<li class="page-item"><a class="page-link" href="?page={{ page|add:'1' }}&status={{ status }}">下一页</a></li>{% endif %}
+  </ul>
+</nav>
+{% endif %}
+
 {% endblock %}

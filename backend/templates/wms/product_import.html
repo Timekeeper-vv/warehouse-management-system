@@ -1,0 +1,58 @@
+{% extends "wms/base.html" %}
+{% block title %}商品批量导入 - 仓库管理系统{% endblock %}
+{% block page_title %}商品批量导入{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div>
+    <h2>商品批量导入</h2>
+    <div class="lead">上传 Excel 一键创建商品，已存在编码的将自动跳过</div>
+  </div>
+  <a class="btn btn-outline-secondary" href="{% url 'wms:stock_list' %}"><i class="bi bi-arrow-left me-1"></i>返回库存</a>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-h"><i class="bi bi-upload me-1"></i>上传 Excel 文件</div>
+      <div class="card-b">
+        <form method="post" enctype="multipart/form-data">
+          {% csrf_token %}
+          <div class="mb-3">
+            <label class="form-label fw-semibold">选择文件（.xlsx）</label>
+            <input type="file" class="form-control" name="file" accept=".xlsx,.xls" required>
+          </div>
+          <div class="d-flex gap-2">
+            <button class="btn btn-primary" type="submit"><i class="bi bi-check2 me-1"></i>开始导入</button>
+            <a class="btn btn-outline-secondary" href="{% url 'wms:stock_list' %}">取消</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card">
+      <div class="card-h"><i class="bi bi-info-circle me-1"></i>模板字段说明</div>
+      <div class="card-b">
+        <p class="text-muted">首行为表头，从第 2 行开始为数据。列顺序固定：</p>
+        <table class="table table-sm mb-0">
+          <thead><tr><th>#</th><th>列名</th><th>必填</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>编码</td><td><span class="text-danger">是</span></td><td>唯一，如 P001</td></tr>
+            <tr><td>2</td><td>名称</td><td><span class="text-danger">是</span></td><td>商品全称</td></tr>
+            <tr><td>3</td><td>分类</td><td>否</td><td>不存在则自动创建</td></tr>
+            <tr><td>4</td><td>规格</td><td>否</td><td>型号/尺寸</td></tr>
+            <tr><td>5</td><td>单位</td><td>否</td><td>默认「件」</td></tr>
+            <tr><td>6</td><td>成本价</td><td>否</td><td>数字</td></tr>
+            <tr><td>7</td><td>销售价</td><td>否</td><td>数字</td></tr>
+            <tr><td>8</td><td>库存下限</td><td>否</td><td>触发缺货预警</td></tr>
+            <tr><td>9</td><td>库存上限</td><td>否</td><td>触发积压预警</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

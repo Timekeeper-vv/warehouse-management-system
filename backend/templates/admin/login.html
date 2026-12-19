@@ -1,0 +1,534 @@
+{% load static %}<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>登录 · WMS 仓库管理系统</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+<style>
+  :root {
+    --night:   #060918;
+    --ink:     #E8ECF8;
+    --dim:     #8B93B5;
+    --glass:   rgba(18, 24, 52, 0.42);
+    --edge:    rgba(160, 190, 255, 0.16);
+    --teal:    #3EE6C4;
+    --violet:  #8A6CFF;
+    --pink:    #FF5FD2;
+    --cyan:    #00c6ff;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    background: var(--night);
+    color: var(--ink);
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* ========== 极光光斑 ========== */
+  .aurora {
+    position: absolute; inset: 0; z-index: 0;
+    overflow: hidden; pointer-events: none;
+  }
+  .orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(80px);
+    opacity: 0.55;
+    mix-blend-mode: screen;
+  }
+  .orb-1 {
+    width: 720px; height: 720px;
+    background: radial-gradient(circle, var(--violet) 0%, transparent 70%);
+    top: -200px; left: -160px;
+    animation: drift1 18s ease-in-out infinite;
+  }
+  .orb-2 {
+    width: 640px; height: 640px;
+    background: radial-gradient(circle, var(--teal) 0%, transparent 70%);
+    top: 30%; right: -180px;
+    animation: drift2 22s ease-in-out infinite;
+  }
+  .orb-3 {
+    width: 560px; height: 560px;
+    background: radial-gradient(circle, var(--pink) 0%, transparent 70%);
+    bottom: -180px; left: 28%;
+    animation: drift3 26s ease-in-out infinite;
+  }
+  @keyframes drift1 {
+    0%,100% { transform: translate(0,0)   scale(1); }
+    50%     { transform: translate(60px,40px) scale(1.1); }
+  }
+  @keyframes drift2 {
+    0%,100% { transform: translate(0,0)    scale(1); }
+    50%     { transform: translate(-40px,-50px) scale(1.08); }
+  }
+  @keyframes drift3 {
+    0%,100% { transform: translate(0,0)    scale(1); }
+    50%     { transform: translate(30px,-30px) scale(1.12); }
+  }
+
+  /* 细网格层 */
+  .grid-overlay {
+    position: absolute; inset: 0; z-index: 1;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px);
+    background-size: 40px 40px;
+    mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
+  }
+  /* 扫描线 */
+  .scan-line {
+    position: absolute; left: 0; right: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(62,230,196,0.45), transparent);
+    z-index: 2;
+    animation: scanMove 6s linear infinite;
+  }
+  @keyframes scanMove {
+    0%   { top: 0;    opacity: 0; }
+    10%  { opacity: 1; }
+    90%  { opacity: 1; }
+    100% { top: 100%; opacity: 0; }
+  }
+
+  /* ========== 主容器 ========== */
+  .stage {
+    position: relative; z-index: 3;
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
+    min-height: 100vh;
+    padding: 48px 64px;
+    gap: 64px;
+  }
+  @media (max-width: 1000px) {
+    .stage { grid-template-columns: 1fr; padding: 32px 24px; gap: 32px; }
+  }
+
+  /* ========== 左侧品牌区 ========== */
+  .brand-side {
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .brand-logo {
+    display: inline-flex; align-items: center; gap: 14px;
+    padding: 10px 18px 10px 10px;
+    border-radius: 60px;
+    background: var(--glass);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--edge);
+    width: fit-content;
+  }
+  .brand-logo .logo-icon {
+    width: 44px; height: 44px; border-radius: 50%;
+    background: conic-gradient(from 0deg, var(--violet), var(--teal), var(--pink), var(--violet));
+    display: grid; place-items: center;
+    animation: rotate 8s linear infinite;
+  }
+  .brand-logo .logo-icon::before {
+    content: ""; position: absolute; width: 38px; height: 38px; border-radius: 50%;
+    background: var(--night);
+  }
+  .brand-logo .logo-icon i {
+    position: relative; z-index: 1;
+    font-size: 20px; color: var(--ink);
+  }
+  @keyframes rotate { to { transform: rotate(360deg); } }
+  .brand-logo .logo-text { font-weight: 700; font-size: 15px; letter-spacing: 0.5px; }
+  .brand-logo .logo-text small {
+    display: block; font-size: 10px; color: var(--dim); letter-spacing: 3px; font-weight: 400;
+    text-transform: uppercase;
+  }
+
+  .brand-hero { margin-top: auto; margin-bottom: auto; padding-top: 40px; }
+  .brand-eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 6px 14px; border-radius: 100px;
+    background: var(--glass);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--edge);
+    font-size: 12px; color: var(--dim); letter-spacing: 1px;
+  }
+  .brand-eyebrow .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--teal); box-shadow: 0 0 10px var(--teal);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:.6; transform:scale(1.3); } }
+
+  .brand-headline {
+    margin: 24px 0 14px;
+    font-size: clamp(36px, 5.5vw, 64px);
+    font-weight: 800; line-height: 1.05;
+    letter-spacing: -1.5px;
+  }
+  .brand-headline .aurora-text {
+    background: linear-gradient(90deg, var(--teal), var(--violet) 55%, var(--pink));
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-size: 200% auto;
+    animation: shimmer 6s linear infinite;
+  }
+  @keyframes shimmer { to { background-position: 200% center; } }
+
+  .brand-sub {
+    font-size: 15px; color: var(--dim); line-height: 1.8;
+    max-width: 480px;
+  }
+
+  /* 底部统计条 */
+  .brand-stats {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 14px; margin-top: 44px;
+  }
+  .stat {
+    padding: 18px 16px;
+    border-radius: 16px;
+    background: var(--glass);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--edge);
+    transition: transform .3s ease, border-color .3s ease;
+  }
+  .stat:hover {
+    transform: translateY(-3px);
+    border-color: rgba(160,190,255,0.35);
+  }
+  .stat b {
+    display: block; font-size: 26px; font-weight: 700; color: var(--ink);
+    background: linear-gradient(135deg, var(--teal), var(--violet));
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .stat span { font-size: 12px; color: var(--dim); letter-spacing: 0.5px; }
+
+  .brand-footer {
+    font-size: 12px; color: rgba(139,147,181,0.45); letter-spacing: 1px;
+  }
+
+  /* ========== 右侧毛玻璃登录卡片 ========== */
+  .login-side {
+    display: flex; align-items: center; justify-content: center;
+  }
+  .glass-card {
+    width: 100%; max-width: 460px;
+    padding: 48px 44px;
+    border-radius: 28px;
+    background: var(--glass);
+    backdrop-filter: blur(28px) saturate(160%);
+    -webkit-backdrop-filter: blur(28px) saturate(160%);
+    border: 1px solid var(--edge);
+    box-shadow:
+      0 30px 60px rgba(6, 9, 24, 0.6),
+      0 0 0 1px rgba(255,255,255,0.03) inset,
+      0 1px 0 rgba(255,255,255,0.1) inset;
+    position: relative; overflow: hidden;
+    animation: glassIn .8s cubic-bezier(.2,.8,.2,1) both;
+  }
+  @keyframes glassIn {
+    from { opacity:0; transform: translateY(24px) scale(.98); }
+    to   { opacity:1; transform: translateY(0) scale(1); }
+  }
+  /* 卡片顶部装饰渐变边 */
+  .glass-card::before {
+    content: "";
+    position: absolute; top: 0; left: 0; right: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, var(--teal), var(--violet), transparent);
+    opacity: 0.6;
+  }
+
+  .glass-header { margin-bottom: 32px; text-align: center; }
+  .glass-avatar {
+    width: 64px; height: 64px; margin: 0 auto 16px;
+    border-radius: 18px;
+    background: linear-gradient(135deg, var(--violet), var(--teal));
+    display: grid; place-items: center;
+    box-shadow: 0 12px 32px rgba(138, 108, 255, 0.4);
+  }
+  .glass-avatar i { font-size: 28px; color: #fff; }
+  .glass-title { font-size: 24px; font-weight: 700; margin: 0; }
+  .glass-sub { font-size: 13px; color: var(--dim); margin-top: 6px; }
+
+  /* 输入框 */
+  .field { margin-bottom: 18px; }
+  .field label {
+    display: block; font-size: 12px; font-weight: 600;
+    color: var(--dim); letter-spacing: 0.5px;
+    margin-bottom: 8px; text-transform: uppercase;
+  }
+  .input-shell {
+    position: relative;
+    border-radius: 14px;
+    background: rgba(6,9,24,0.55);
+    border: 1px solid var(--edge);
+    transition: border-color .25s, box-shadow .25s, background .25s;
+  }
+  .input-shell:focus-within {
+    border-color: rgba(62,230,196,0.6);
+    background: rgba(6,9,24,0.75);
+    box-shadow: 0 0 0 4px rgba(62,230,196,0.12), 0 0 24px rgba(62,230,196,0.15);
+  }
+  .input-shell i.field-ico {
+    position: absolute; left: 16px; top: 50%; transform: translateY(-50%);
+    color: var(--dim); font-size: 17px; transition: color .25s;
+  }
+  .input-shell:focus-within i.field-ico { color: var(--teal); }
+  .input-shell input {
+    width: 100%; height: 50px;
+    background: transparent; border: none; outline: none;
+    padding: 0 16px 0 48px;
+    font-size: 15px; color: var(--ink);
+    font-family: inherit;
+  }
+  .input-shell input::placeholder { color: rgba(139,147,181,0.5); }
+
+  /* 选项行 */
+  .form-options {
+    display: flex; justify-content: space-between; align-items: center;
+    margin: 6px 0 26px; font-size: 13px;
+  }
+  .remember {
+    display: flex; align-items: center; gap: 10px; color: var(--dim);
+    cursor: pointer; user-select: none;
+  }
+  .remember input {
+    appearance: none; -webkit-appearance: none;
+    width: 18px; height: 18px; border-radius: 5px;
+    border: 1.5px solid var(--edge); background: rgba(6,9,24,0.6);
+    position: relative; cursor: pointer; transition: all .2s;
+  }
+  .remember input:checked {
+    background: linear-gradient(135deg, var(--teal), var(--violet));
+    border-color: transparent;
+  }
+  .remember input:checked::after {
+    content: "✓"; position: absolute; inset: 0;
+    display: grid; place-items: center; color: #fff;
+    font-size: 11px; font-weight: 700;
+  }
+  .form-options a { color: var(--teal); text-decoration: none; }
+  .form-options a:hover { text-decoration: underline; }
+
+  /* 主按钮 — 极光渐变 */
+  .btn-login {
+    width: 100%; height: 52px;
+    border: none; border-radius: 14px;
+    font-size: 15px; font-weight: 700; letter-spacing: 2px;
+    color: var(--night);
+    cursor: pointer;
+    background: linear-gradient(135deg, var(--teal), var(--violet), var(--pink));
+    background-size: 200% 200%;
+    background-position: 0% 50%;
+    transition: background-position .6s ease, box-shadow .3s, transform .15s;
+    box-shadow: 0 8px 28px rgba(138, 108, 255, 0.35);
+    position: relative; overflow: hidden;
+  }
+  .btn-login:hover {
+    background-position: 100% 50%;
+    box-shadow: 0 12px 36px rgba(138, 108, 255, 0.55);
+  }
+  .btn-login:active { transform: scale(0.985); }
+  .btn-login::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+    transform: translateX(-100%);
+    transition: transform .6s;
+  }
+  .btn-login:hover::after { transform: translateX(100%); }
+
+  /* 错误 */
+  .error-box {
+    background: rgba(255, 95, 210, 0.1);
+    border: 1px solid rgba(255, 95, 210, 0.35);
+    border-radius: 12px;
+    padding: 12px 14px; margin-bottom: 18px;
+    font-size: 13px; color: #ff9cdc;
+    display: flex; align-items: flex-start; gap: 10px;
+  }
+  .error-box i { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+  .glass-card.shake { animation: glassIn .8s cubic-bezier(.2,.8,.2,1) both, shake .5s; }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    20%,60% { transform: translateX(-8px); }
+    40%,80% { transform: translateX(8px); }
+  }
+
+  .glass-footer {
+    margin-top: 26px; padding-top: 18px;
+    border-top: 1px solid var(--edge);
+    text-align: center; font-size: 12px; color: var(--dim);
+  }
+  .glass-footer code {
+    background: rgba(6,9,24,0.6); padding: 3px 10px; border-radius: 6px;
+    font-family: ui-monospace, monospace; font-size: 12px;
+    color: var(--teal);
+  }
+
+  input[name="next"] { display: none; }
+
+  @media (max-width: 1000px) {
+    body { overflow-y: auto; }
+    .stage { grid-template-columns: 1fr; padding: 24px; }
+    .brand-side { display: none; }
+    .login-side { min-height: 100vh; align-items: center; }
+    .glass-card { padding: 36px 28px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 极光光斑层 -->
+<div class="aurora" aria-hidden="true">
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+</div>
+<div class="grid-overlay" aria-hidden="true"></div>
+<div class="scan-line" aria-hidden="true"></div>
+
+<!-- 主舞台 -->
+<div class="stage">
+
+  <!-- 左侧品牌 -->
+  <aside class="brand-side">
+    <div>
+      <div class="brand-logo">
+        <div class="logo-icon"><i class="bi bi-box-seam-fill"></i></div>
+        <div class="logo-text">
+          WMS Warehouse
+          <small>Management System</small>
+        </div>
+      </div>
+
+      <div class="brand-hero">
+        <div class="brand-eyebrow">
+          <span class="dot"></span>
+          SYSTEM ONLINE · V2.0
+        </div>
+        <h1 class="brand-headline">
+          让每一件<br>
+          <span class="aurora-text">商品都有迹可循</span>
+        </h1>
+        <p class="brand-sub">
+          基于 Django 5 + MySQL + Redis + MinIO 的现代化仓库管理系统，
+          覆盖库存、单据、审批、流水、报表全链路闭环。
+        </p>
+      </div>
+
+      <div class="brand-stats">
+        <div class="stat"><b>23</b><span>核心数据模型</span></div>
+        <div class="stat"><b>4</b><span>基础中间件</span></div>
+        <div class="stat"><b>∞</b><span>并发安全保障</span></div>
+      </div>
+    </div>
+
+    <div class="brand-footer">© 2025 WMS · Django 5 · Bootstrap 5 · MinIO</div>
+  </aside>
+
+  <!-- 右侧登录 -->
+  <main class="login-side">
+    <div class="glass-card" id="glassCard">
+      <div class="glass-header">
+        <div class="glass-avatar"><i class="bi bi-shield-lock-fill"></i></div>
+        <h2 class="glass-title">欢迎回来</h2>
+        <p class="glass-sub">请登录您的管理账户以继续</p>
+      </div>
+
+      {% if form.errors %}
+      <div class="error-box" id="errBox">
+        <i class="bi bi-exclamation-octagon-fill"></i>
+        <div>用户名或密码不正确，请检查后重试。</div>
+      </div>
+      {% endif %}
+
+      {% if next %}
+        {% if user.is_authenticated %}
+        <div class="error-box"><i class="bi bi-info-circle-fill"></i>当前账号没有权限访问此页面。</div>
+        {% endif %}
+      {% endif %}
+
+      <form method="post" action="{% url 'admin:login' %}" id="loginForm" novalidate>
+        {% csrf_token %}
+
+        <div class="field">
+          <label for="id_username">用户名</label>
+          <div class="input-shell">
+            <input type="text" name="username" id="id_username"
+                   placeholder="请输入您的用户名"
+                   required autofocus autocomplete="username">
+            <i class="bi bi-person field-ico"></i>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="id_password">密码</label>
+          <div class="input-shell">
+            <input type="password" name="password" id="id_password"
+                   placeholder="请输入您的密码"
+                   required autocomplete="current-password">
+            <i class="bi bi-lock field-ico"></i>
+          </div>
+        </div>
+
+        <div class="form-options">
+          <label class="remember">
+            <input type="checkbox" id="rememberMe"> 记住我
+          </label>
+          <a href="#">忘记密码？</a>
+        </div>
+
+        <button type="submit" class="btn-login" id="loginBtn">
+          <span id="btnText">登 录</span>
+        </button>
+
+        {% if next %}
+        <input type="hidden" name="next" value="{{ next }}">
+        {% endif %}
+      </form>
+
+      <div class="glass-footer">
+        演示账号：<code>admin</code> / <code>wms#2025</code>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+  const form = document.getElementById('loginForm');
+  const btnText = document.getElementById('btnText');
+  const btn = document.getElementById('loginBtn');
+  const card = document.getElementById('glassCard');
+
+  // 提交状态
+  form.addEventListener('submit', () => {
+    btn.disabled = true;
+    btnText.innerHTML = '正在验证 <i class="bi bi-arrow-repeat" style="animation:spin 1s linear infinite"></i>';
+  });
+
+  // 错误 shake
+  if (document.getElementById('errBox')) {
+    card.classList.remove('glassIn');
+    card.classList.add('shake');
+    setTimeout(() => card.classList.remove('shake'), 600);
+  }
+
+  // 记住我
+  const remember = document.getElementById('rememberMe');
+  const saved = localStorage.getItem('wms_remember');
+  if (saved) { document.getElementById('id_username').value = saved; remember.checked = true; }
+  form.addEventListener('submit', () => {
+    const u = document.getElementById('id_username').value.trim();
+    remember.checked && u ? localStorage.setItem('wms_remember', u) : localStorage.removeItem('wms_remember');
+  });
+
+  // 补 spin keyframes
+  const s = document.createElement('style');
+  s.textContent = '@keyframes spin { to { transform: rotate(360deg); } }';
+  document.head.appendChild(s);
+</script>
+</body>
+</html>

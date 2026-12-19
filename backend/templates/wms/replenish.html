@@ -1,0 +1,198 @@
+{% extends "wms/base.html" %}
+{% block title %}智能补货 · 仓库管理系统{% endblock %}
+{% block page_title %}智能补货建议{% endblock %}
+
+{% block content %}
+<style>
+  .rp-kpi { border: 1px solid #e5e7eb; border-radius: 14px; background: #fff; padding: 18px 20px; height: 100%; }
+  .rp-kpi .label { font-size: 12px; color: #64748b; letter-spacing: .04em; text-transform: uppercase; }
+  .rp-kpi .value { font-size: 30px; font-weight: 700; line-height: 1.2; margin-top: 6px; color: #0f172a; }
+  .rp-kpi .value small { font-size: 14px; font-weight: 500; color: #64748b; }
+  .rp-kpi.danger { background: linear-gradient(135deg, #ef4444, #f97316); border: none; }
+  .rp-kpi.danger .label { color: rgba(255,255,255,.8); }
+  .rp-kpi.danger .value { color: #fff; }
+  .rp-kpi.danger .value small { color: rgba(255,255,255,.8); }
+
+  .rp-card { border: 1px solid #e5e7eb; border-radius: 14px; background: #fff; padding: 20px 22px; }
+
+  .days-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; }
+  .days-pill.crit { background: #fee2e2; color: #b91c1c; }
+  .days-pill.warn { background: #ffedd5; color: #c2410c; }
+  .days-pill.ok   { background: #dcfce7; color: #15803d; }
+
+  .qty-strong { font-family: ui-monospace, monospace; font-weight: 700; color: #4f46e5; }
+
+  .formula { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px 18px; }
+  .formula code { background: #eef2ff; color: #4338ca; padding: 2px 7px; border-radius: 5px; font-size: 12.5px; }
+  .formula .line { font-size: 13px; color: #475569; line-height: 2; }
+</style>
+
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-4">
+    <div class="rp-kpi">
+      <div class="label">需补货 SKU 数</div>
+      <div class="value">{{ summary.count }}<small> 个</small></div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-4">
+    <div class="rp-kpi danger">
+      <div class="label">紧急缺货（不足 {{ cycle_days }} 天）</div>
+      <div class="value">{{ summary.urgent }}<small> 个</small></div>
+    </div>
+  </div>
+  <div class="col-12 col-xl-4">
+    <div class="rp-kpi">
+      <div class="label">建议补货总量</div>
+      <div class="value">{{ summary.total_qty }}<small> 件</small></div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-5">
+    <div class="rp-card h-100">
+      <h6 class="mb-3" style="font-size:14px;font-weight:600;color:#334155">
+        <i class="bi bi-hourglass-split me-1 text-danger"></i>断货最快的 10 个 SKU
+      </h6>
+      <div id="daysChart" style="height: 320px;"></div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="rp-card h-100">
+      <h6 class="mb-3" style="font-size:14px;font-weight:600;color:#334155">
+        <i class="bi bi-calculator me-1 text-primary"></i>补货算法说明
+      </h6>
+      <div class="formula mb-3">
+        <div class="line">日均消耗 = 近 <code>{{ window_days }}</code> 天出库总量 ÷ {{ window_days }}</div>
+        <div class="line">断货天数 = 当前库存 ÷ 日均消耗</div>
+        <div class="line">建议补货量 = 日均消耗 × 补货周期 <code>{{ cycle_days }}</code> 天 + 安全库存 − 当前库存</div>
+        <div class="line">安全库存优先取预警规则下限，无规则时回退到商品默认下限</div>
+      </div>
+      <div class="text-secondary" style="font-size:13px;line-height:1.9">
+        <p class="mb-2"><strong>为什么这样算：</strong>只按"低于安全库存就补"会忽略消耗速度的不同 —— 日均出库 2 件的商品和日均 50 件的商品，用同一个阈值显然不合理。</p>
+        <p class="mb-0"><strong>实际含义：</strong>建议补货量保证"补货到货前不断货"，并且到货后仍留有安全库存缓冲。</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="rp-card">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h6 class="mb-0" style="font-size:14px;font-weight:600;color:#334155">
+      <i class="bi bi-list-check me-1 text-primary"></i>补货清单
+      <span class="text-secondary fw-normal" style="font-size:12.5px">（按断货紧急程度排序，最多显示 60 条）</span>
+    </h6>
+    <a href="{% url 'wms:bill_create' %}" class="btn btn-sm btn-primary">
+      <i class="bi bi-plus-lg me-1"></i>新建入库单
+    </a>
+  </div>
+
+  {% if rows %}
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0" style="font-size:13.5px">
+      <thead style="background:#f8fafc">
+        <tr class="text-secondary" style="font-size:12.5px">
+          <th class="fw-semibold">商品</th>
+          <th class="fw-semibold">仓库</th>
+          <th class="fw-semibold text-end">当前库存</th>
+          <th class="fw-semibold text-end">近 30 天出库</th>
+          <th class="fw-semibold text-end">日均消耗</th>
+          <th class="fw-semibold text-end">安全库存</th>
+          <th class="fw-semibold text-center">断货天数</th>
+          <th class="fw-semibold text-end">建议补货</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td>
+            <div class="fw-semibold" style="color:#0f172a">{{ r.product.name }}</div>
+            <div class="text-secondary" style="font-size:12px">{{ r.product.code }} · {{ r.product.unit }}</div>
+          </td>
+          <td><span class="badge bg-light text-dark border">{{ r.warehouse.code|default:"-" }}</span></td>
+          <td class="text-end fw-semibold">{{ r.on_hand }}</td>
+          <td class="text-end text-secondary">{{ r.out_30 }}</td>
+          <td class="text-end">{{ r.daily }}</td>
+          <td class="text-end text-secondary">{{ r.safety }}</td>
+          <td class="text-center">
+            {% if r.days_left < 3 %}
+              <span class="days-pill crit"><i class="bi bi-exclamation-triangle-fill"></i>{{ r.days_left }} 天</span>
+            {% elif r.days_left < cycle_days %}
+              <span class="days-pill warn"><i class="bi bi-clock-fill"></i>{{ r.days_left }} 天</span>
+            {% else %}
+              <span class="days-pill ok">{{ r.days_left }} 天</span>
+            {% endif %}
+          </td>
+          <td class="text-end"><span class="qty-strong">{{ r.suggested }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="text-center py-5 text-secondary">
+    <i class="bi bi-check2-circle" style="font-size:40px;color:#22c55e"></i>
+    <p class="mt-3 mb-0">当前没有需要补货的商品，库存周转正常。</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const chart = echarts.init(document.getElementById('daysChart'));
+  window.__registerChart(chart);
+
+  const data = {{ chart|safe }};
+  if (!data.length) {
+    chart.setOption({
+      title: { text: '暂无断货风险', left: 'center', top: 'middle',
+               textStyle: { color: '#94a3b8', fontSize: 13, fontWeight: 'normal' } }
+    });
+    return;
+  }
+
+  // 横向条形图：按断货天数升序，越靠上越紧急
+  const names = data.map(d => d.name);
+  const values = data.map(d => d.days);
+
+  chart.setOption({
+    grid: { left: 130, right: 60, top: 10, bottom: 20 },
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      formatter: p => `${p[0].name}<br/>预计断货：${p[0].value} 天`
+    },
+    xAxis: {
+      type: 'value',
+      name: '天',
+      nameTextStyle: { color: '#94a3b8' },
+      splitLine: { lineStyle: { color: '#f1f5f9' } },
+      axisLabel: { color: '#94a3b8', fontSize: 11 }
+    },
+    yAxis: {
+      type: 'category',
+      data: names,
+      inverse: true,
+      axisLine: { show: false },
+      axisTick: { show: false },
+      axisLabel: { color: '#475569', fontSize: 11, width: 120, overflow: 'truncate' }
+    },
+    series: [{
+      type: 'bar',
+      data: values.map(v => ({
+        value: v,
+        itemStyle: {
+          borderRadius: [0, 5, 5, 0],
+          color: v < 3 ? '#ef4444' : (v < 7 ? '#f97316' : '#22c55e')
+        }
+      })),
+      barWidth: '55%',
+      label: { show: true, position: 'right', formatter: '{c} 天', color: '#64748b', fontSize: 11 }
+    }]
+  });
+})();
+</script>
+{% endblock %}

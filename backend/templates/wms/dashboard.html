@@ -1,39 +1,83 @@
 {% extends "wms/base.html" %}
-{% block title %}首页 - 仓库管理系统{% endblock %}
+{% block title %}运营首页 - 仓库管理系统{% endblock %}
+{% block page_title %}运营首页{% endblock %}
 {% block content %}
-<h3 class="mb-4">运营概览</h3>
-<div class="row mb-4">
-  <div class="col-md-3"><div class="card text-white bg-primary"><div class="card-body"><h6>商品数</h6><h2>{{ stock_count }}</h2></div></div></div>
-  <div class="col-md-3"><div class="card text-white bg-success"><div class="card-body"><h6>库存记录数</h6><h2>{{ stock_count }}</h2></div></div></div>
-  <div class="col-md-3"><div class="card text-white bg-warning"><div class="card-body"><h6>未恢复预警</h6><h2>{{ alert_count }}</h2></div></div></div>
-  <div class="col-md-3"><div class="card text-white bg-info"><div class="card-body"><h6>业务单据</h6><h2>{{ bill_count }}</h2></div></div></div>
+
+<div class="row g-3 mb-4">
+  <div class="col-xxl-2 col-lg-3 col-sm-6">
+    <div class="stat-card"><div class="icon ic-indigo"><i class="bi bi-box-seam"></i></div><div class="value">{{ product_count }}</div><div class="label">商品数</div></div>
+  </div>
+  <div class="col-xxl-2 col-lg-3 col-sm-6">
+    <div class="stat-card"><div class="icon ic-cyan"><i class="bi bi-building"></i></div><div class="value">{{ warehouse_count }}</div><div class="label">仓库数</div></div>
+  </div>
+  <div class="col-xxl-2 col-lg-3 col-sm-6">
+    <div class="stat-card"><div class="icon ic-green"><i class="bi bi-layers"></i></div><div class="value">{{ stock_count }}</div><div class="label">库存记录数</div></div>
+  </div>
+  <div class="col-xxl-2 col-lg-3 col-sm-6">
+    <div class="stat-card"><div class="icon {% if alert_count %}ic-red{% else %}ic-green{% endif %}"><i class="bi bi-exclamation-triangle"></i></div><div class="value">{{ alert_count }}</div><div class="label">未恢复预警</div></div>
+  </div>
+  <div class="col-xxl-2 col-lg-3 col-sm-6">
+    <div class="stat-card"><div class="icon ic-violet"><i class="bi bi-receipt"></i></div><div class="value">{{ bill_count }}</div><div class="label">业务单据</div></div>
+  </div>
+  <div class="col-xxl-2 col-lg-3 col-sm-6">
+    <div class="stat-card"><div class="icon ic-amber"><i class="bi bi-truck"></i></div><div class="value">{{ supplier_count }}</div><div class="label">供应商数</div></div>
+  </div>
 </div>
-<div class="row">
-  <div class="col-md-6"><div class="card p-3"><h6>各仓库库存分布</h6><div id="whChart" style="height:280px"></div></div></div>
-  <div class="col-md-6"><div class="card p-3"><h6>单据状态分布</h6><div id="statusChart" style="height:280px"></div></div></div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-7">
+    <div class="card"><div class="card-h"><i class="bi bi-pie-chart me-1"></i>各仓库库存分布</div><div class="card-b"><div id="whChart" style="height:300px"></div></div></div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card"><div class="card-h"><i class="bi bi-diagram-3 me-1"></i>单据状态分布</div><div class="card-b"><div id="statusChart" style="height:300px"></div></div></div>
+  </div>
 </div>
-<div class="row mt-4">
-  <div class="col-12"><div class="card p-3"><h6>近 7 天出入库流水趋势</h6><div id="flowChart" style="height:280px"></div></div></div>
+
+<div class="card">
+  <div class="card-h"><i class="bi bi-activity me-1"></i>近 7 天出入库流水趋势</div>
+  <div class="card-b"><div id="flowChart" style="height:300px"></div></div>
 </div>
+
+{% endblock %}
+
+{% block scripts %}
 <script>
-const whChart = echarts.init(document.getElementById('whChart'));
+const PALETTE = ['#4f46e5','#06b6d4','#10b981','#f59e0b','#ef4444','#8b5cf6','#ec4899','#64748b'];
+
+// 各仓库库存分布
+const whChart = window.__registerChart(echarts.init(document.getElementById('whChart')));
 whChart.setOption({
-  tooltip: {}, xAxis: {type: 'category', data: {{ wh_names|safe }}},
-  yAxis: {type: 'value'}, series: [{type: 'bar', data: {{ wh_totals|safe }}, itemStyle: {color: '#0d6efd'}}]
+  grid: { left: 8, right: 16, top: 20, bottom: 8, containLabel: true },
+  tooltip: { trigger: 'axis' },
+  xAxis: { type: 'category', data: {{ wh_names|safe }}, axisTick: { show: false }, axisLine: { lineStyle: { color: '#e2e8f0' } }, axisLabel: { color: '#64748b' } },
+  yAxis: { type: 'value', splitLine: { lineStyle: { color: '#f1f5f9' } }, axisLabel: { color: '#64748b' } },
+  series: [{ type: 'bar', data: {{ wh_totals|safe }}, barWidth: 42, itemStyle: { borderRadius: [8,8,0,0], color: new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'#6366f1'},{offset:1,color:'#4f46e5'}]) } }]
 });
-const statusChart = echarts.init(document.getElementById('statusChart'));
+
+// 单据状态分布
+const statusChart = window.__registerChart(echarts.init(document.getElementById('statusChart')));
 statusChart.setOption({
-  tooltip: {trigger: 'item'},
-  series: [{type: 'pie', radius: ['40%','70%'],
-    data: {{ status_labels|safe }}.map((n,i)=>({name:n, value:{{ status_counts|safe }}[i]}))}]
+  tooltip: { trigger: 'item' },
+  legend: { bottom: 0, textStyle: { color: '#64748b' }, icon: 'circle', itemWidth: 8, itemHeight: 8 },
+  series: [{
+    type: 'pie', radius: ['46%','72%'], center: ['50%','44%'],
+    itemStyle: { borderColor: '#fff', borderWidth: 2, borderRadius: 6 },
+    label: { show: false },
+    data: {{ status_labels|safe }}.map((n, i) => ({ name: n, value: {{ status_counts|safe }}[i], itemStyle: { color: PALETTE[i % PALETTE.length] } }))
+  }]
 });
-const flowChart = echarts.init(document.getElementById('flowChart'));
+
+// 近 7 天出入库流水
+const flowChart = window.__registerChart(echarts.init(document.getElementById('flowChart')));
 flowChart.setOption({
-  tooltip: {trigger: 'axis'}, legend: {data: ['入库','出库']},
-  xAxis: {type: 'category', data: {{ days|safe }}}, yAxis: {type: 'value'},
+  tooltip: { trigger: 'axis' },
+  legend: { data: ['入库','出库'], top: 0, right: 0, textStyle: { color: '#64748b' }, icon: 'roundRect', itemWidth: 12, itemHeight: 8 },
+  grid: { left: 8, right: 16, top: 36, bottom: 8, containLabel: true },
+  xAxis: { type: 'category', data: {{ days|safe }}, axisTick: { show: false }, axisLine: { lineStyle: { color: '#e2e8f0' } }, axisLabel: { color: '#64748b' } },
+  yAxis: { type: 'value', splitLine: { lineStyle: { color: '#f1f5f9' } }, axisLabel: { color: '#64748b' } },
   series: [
-    {name:'入库', type:'bar', data: {{ in_series|safe }}, itemStyle:{color:'#198754'}},
-    {name:'出库', type:'bar', data: {{ out_series|safe }}, itemStyle:{color:'#dc3545'}}
+    { name: '入库', type: 'bar', data: {{ in_series|safe }}, barWidth: 14, itemStyle: { color: '#10b981', borderRadius: [6,6,0,0] } },
+    { name: '出库', type: 'bar', data: {{ out_series|safe }}, barWidth: 14, itemStyle: { color: '#f43f5e', borderRadius: [6,6,0,0] } }
   ]
 });
 </script>

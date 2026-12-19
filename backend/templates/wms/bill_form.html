@@ -1,61 +1,108 @@
 {% extends "wms/base.html" %}
 {% block title %}新建单据 - 仓库管理系统{% endblock %}
+{% block page_title %}新建单据{% endblock %}
 {% block content %}
-<h3 class="mb-3">新建入库/出库单</h3>
-{% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
-<form method="post" enctype="multipart/form-data" class="card p-4 bg-white" style="max-width:720px">
-  {% csrf_token %}
-  <div class="row g-3">
-    <div class="col-md-6">
-      <label class="form-label">单据类型</label>
-      <select class="form-select" name="bill_type">
-        <option value="in">入库</option>
-        <option value="out">出库</option>
-      </select>
-    </div>
-    <div class="col-md-6">
-      <label class="form-label">仓库</label>
-      <select class="form-select" name="warehouse">
-        {% for w in warehouses %}<option value="{{ w.id }}">{{ w.name }}</option>{% endfor %}
-      </select>
-    </div>
-    <div class="col-md-6">
-      <label class="form-label">供应商（入库）</label>
-      <select class="form-select" name="supplier">
-        <option value="">— 无 —</option>
-        {% for s in suppliers %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
-      </select>
-    </div>
-    <div class="col-md-6">
-      <label class="form-label">客户名称（出库）</label>
-      <input class="form-control" name="customer_name">
-    </div>
-    <div class="col-md-6">
-      <label class="form-label">商品</label>
-      <select class="form-select" name="product">
-        {% for p in products %}<option value="{{ p.id }}">{{ p.code }} {{ p.name }}</option>{% endfor %}
-      </select>
-    </div>
-    <div class="col-md-6">
-      <label class="form-label">库位</label>
-      <select class="form-select" name="location">
-        {% for w in warehouses %}
-          {% for l in w.locations.all %}<option value="{{ l.id }}">{{ w.code }}-{{ l.code }}</option>{% endfor %}
-        {% endfor %}
-      </select>
-    </div>
-    <div class="col-md-6">
-      <label class="form-label">数量</label>
-      <input class="form-control" type="number" name="quantity" min="1" value="1">
-    </div>
-    <div class="col-md-6">
-      <label class="form-label">附件（存入 MinIO）</label>
-      <input class="form-control" type="file" name="attachment">
-    </div>
-    <div class="col-12">
-      <button class="btn btn-primary">提交</button>
-      <a class="btn btn-outline-secondary" href="{% url 'wms:bill_list' %}">返回</a>
+
+<div class="page-head">
+  <div>
+    <h2>新建入库 / 出库单</h2>
+    <div class="lead">提交后生成待办理单据，附件自动存入 MinIO 对象存储</div>
+  </div>
+  <a class="btn btn-outline-secondary" href="{% url 'wms:bill_list' %}"><i class="bi bi-arrow-left me-1"></i>返回列表</a>
+</div>
+
+{% if error %}<div class="alert alert-danger app-alert"><i class="bi bi-x-circle me-1"></i>{{ error }}</div>{% endif %}
+
+<form method="post" enctype="multipart/form-data" class="card" style="max-width:860px">
+  <div class="card-h">单据信息</div>
+  <div class="card-b">
+    {% csrf_token %}
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label class="form-label fw-semibold">单据类型</label>
+        <select class="form-select" name="bill_type" id="bill_type">
+          <option value="in">入库</option>
+          <option value="out">出库</option>
+        </select>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label fw-semibold">仓库</label>
+        <select class="form-select" name="warehouse" id="warehouse">
+          {% for w in warehouses %}<option value="{{ w.id }}">{{ w.name }}</option>{% endfor %}
+        </select>
+      </div>
+
+      <div class="col-md-6" id="supplierGroup">
+        <label class="form-label fw-semibold">供应商（入库）</label>
+        <select class="form-select" name="supplier">
+          <option value="">— 无 —</option>
+          {% for s in suppliers %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-6" id="customerGroup" style="display:none">
+        <label class="form-label fw-semibold">客户名称（出库）</label>
+        <input class="form-control" name="customer_name" placeholder="选填">
+      </div>
+
+      <div class="col-md-6">
+        <label class="form-label fw-semibold">商品</label>
+        <select class="form-select" name="product">
+          {% for p in products %}<option value="{{ p.id }}">{{ p.code }} · {{ p.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label fw-semibold">库位</label>
+        <select class="form-select" name="location" id="location">
+          {% for w in warehouses %}
+            {% for l in w.locations.all %}<option value="{{ l.id }}" data-wh="{{ w.id }}">{{ w.code }}-{{ l.code }}</option>{% endfor %}
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-md-6">
+        <label class="form-label fw-semibold">数量</label>
+        <input class="form-control" type="number" name="quantity" min="1" value="1">
+      </div>
+      <div class="col-md-6">
+        <label class="form-label fw-semibold">附件（存入 MinIO）</label>
+        <input class="form-control" type="file" name="attachment">
+      </div>
+
+      <div class="col-12 d-flex gap-2 pt-2">
+        <button class="btn btn-primary" type="submit"><i class="bi bi-check2 me-1"></i>提交</button>
+        <a class="btn btn-outline-secondary" href="{% url 'wms:bill_list' %}">取消</a>
+      </div>
     </div>
   </div>
 </form>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+const whSel = document.getElementById('warehouse');
+const locSel = document.getElementById('location');
+function syncLocations() {
+  const wh = whSel.value;
+  let first = null;
+  Array.from(locSel.options).forEach(o => {
+    o.hidden = o.dataset.wh !== wh;
+    if (!o.hidden && !first) first = o;
+  });
+  if (first) locSel.value = first.value;
+}
+whSel.addEventListener('change', syncLocations);
+syncLocations();
+
+const typeSel = document.getElementById('bill_type');
+const supplierGroup = document.getElementById('supplierGroup');
+const customerGroup = document.getElementById('customerGroup');
+function syncType() {
+  const isIn = typeSel.value === 'in';
+  supplierGroup.style.display = isIn ? '' : 'none';
+  customerGroup.style.display = isIn ? 'none' : '';
+}
+typeSel.addEventListener('change', syncType);
+syncType();
+</script>
 {% endblock %}

@@ -1,3 +1,4 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -5,35 +6,303 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}仓库管理系统{% endblock %}</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="icon" type="image/x-icon" href="{% static 'favicon.ico' %}">
+  <link rel="apple-touch-icon" href="{% static 'favicon.ico' %}">
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+  <style>
+    :root {
+      --sidebar-w: 248px;
+      --brand: #4f46e5;
+      --brand-2: #6366f1;
+      --sidebar-bg: #0f172a;
+      --sidebar-bg-2: #1e293b;
+      --sidebar-fg: #94a3b8;
+      --sidebar-heading: #64748b;
+      --body-bg: #f1f5f9;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --good: #16a34a;
+      --warn: #d97706;
+      --bad: #dc2626;
+      --radius: 14px;
+      --shadow: 0 1px 2px rgba(15,23,42,.05), 0 8px 24px -16px rgba(15,23,42,.18);
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background: var(--body-bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ---------- 布局骨架 ---------- */
+    .app { min-height: 100vh; }
+    .sidebar {
+      position: fixed; top: 0; left: 0; bottom: 0; width: var(--sidebar-w);
+      background: linear-gradient(180deg, var(--sidebar-bg) 0%, #0b1120 100%);
+      color: var(--sidebar-fg);
+      display: flex; flex-direction: column;
+      z-index: 1040;
+      transition: transform .28s ease;
+    }
+    .main { margin-left: var(--sidebar-w); display: flex; flex-direction: column; min-height: 100vh; }
+
+    /* ---------- 侧边栏 ---------- */
+    .brand {
+      display: flex; align-items: center; gap: 12px;
+      padding: 22px 20px 18px;
+    }
+    .brand .logo {
+      width: 42px; height: 42px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--brand-2), var(--brand));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; color: #fff; box-shadow: 0 6px 16px -6px rgba(79,70,229,.7);
+    }
+    .brand .name { color: #f8fafc; font-weight: 700; font-size: 17px; line-height: 1.2; }
+    .brand .sub { color: var(--sidebar-heading); font-size: 11px; letter-spacing: .04em; }
+
+    .side-nav { flex: 1; overflow-y: auto; padding: 6px 12px 16px; }
+    .side-nav::-webkit-scrollbar { width: 0; }
+    .nav-group { margin-top: 14px; }
+    .nav-group .group-label {
+      padding: 0 12px 6px; font-size: 11px; font-weight: 600;
+      color: var(--sidebar-heading); text-transform: uppercase; letter-spacing: .1em;
+    }
+    .nav-item {
+      display: flex; align-items: center; gap: 11px;
+      padding: 10px 12px; margin-bottom: 2px; border-radius: 10px;
+      color: var(--sidebar-fg); text-decoration: none; font-size: 14px;
+      transition: background .18s, color .18s;
+    }
+    .nav-item i { font-size: 16px; width: 20px; text-align: center; }
+    .nav-item:hover { background: rgba(148,163,184,.1); color: #e2e8f0; }
+    .nav-item.active {
+      background: linear-gradient(135deg, rgba(99,102,241,.28), rgba(99,102,241,.12));
+      color: #eef2ff; font-weight: 600;
+      box-shadow: inset 3px 0 0 var(--brand-2);
+    }
+
+    .side-foot { padding: 14px 20px; border-top: 1px solid rgba(148,163,184,.12); font-size: 12px; color: var(--sidebar-heading); }
+
+    /* ---------- 顶栏 ---------- */
+    .topbar {
+      position: sticky; top: 0; z-index: 1030;
+      display: flex; align-items: center; gap: 14px;
+      height: 64px; padding: 0 24px;
+      background: rgba(255,255,255,.85); backdrop-filter: saturate(180%) blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar .title { font-size: 18px; font-weight: 700; margin: 0; }
+    .topbar .spacer { flex: 1; }
+    .user-chip {
+      display: flex; align-items: center; gap: 10px;
+      padding: 5px 12px 5px 6px; border: 1px solid var(--border); border-radius: 999px;
+      background: #fff; text-decoration: none; color: var(--ink);
+    }
+    .user-chip:hover { box-shadow: var(--shadow); }
+    .avatar {
+      width: 30px; height: 30px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--brand-2), var(--brand));
+      color: #fff; display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 14px;
+    }
+    .icon-btn {
+      border: 1px solid var(--border); background: #fff; border-radius: 10px;
+      width: 38px; height: 38px; display: flex; align-items: center; justify-content: center;
+      color: var(--muted); text-decoration: none;
+    }
+    .icon-btn:hover { color: var(--ink); box-shadow: var(--shadow); }
+
+    /* ---------- 内容区 ---------- */
+    .content { flex: 1; padding: 24px; }
+    .page-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; gap: 16px; flex-wrap: wrap; }
+    .page-head h2 { font-size: 20px; font-weight: 700; margin: 0; }
+    .page-head .lead { color: var(--muted); font-size: 13px; margin: 4px 0 0; }
+    .app-footer { padding: 16px 24px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--border); }
+
+    /* ---------- 通用组件 ---------- */
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); box-shadow: var(--shadow);
+    }
+    .card .card-h { padding: 16px 20px; border-bottom: 1px solid var(--border); font-weight: 600; font-size: 15px; }
+    .card .card-b { padding: 20px; }
+
+    /* 独立面板类：不依赖 Bootstrap 的 .card，避免其 flex-direction: column 干扰横向布局 */
+    .panel {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); box-shadow: var(--shadow);
+    }
+
+    .table { --bs-table-bg: transparent; margin: 0; }
+    .table thead th {
+      font-size: 12px; font-weight: 600; color: var(--muted);
+      text-transform: uppercase; letter-spacing: .04em;
+      border-bottom: 1px solid var(--border); background: #f8fafc; white-space: nowrap;
+    }
+    .table tbody td { vertical-align: middle; font-size: 14px; border-color: #f1f5f9; }
+    .table tbody tr:hover td { background: #f8fafc; }
+
+    .badge { font-weight: 600; padding: .42em .7em; border-radius: 8px; }
+    .badge-soft { background: #eef2ff; color: var(--brand); }
+    .badge-success-soft { background: #ecfdf5; color: #059669; }
+    .badge-warning-soft { background: #fffbeb; color: #b45309; }
+    .badge-danger-soft { background: #fef2f2; color: #dc2626; }
+    .badge-neutral-soft { background: #f1f5f9; color: #64748b; }
+
+    /* 统计卡片 */
+    .stat-card { padding: 18px 20px; border-radius: var(--radius); background: #fff; border: 1px solid var(--border); box-shadow: var(--shadow); position: relative; overflow: hidden; }
+    .stat-card .icon { width: 46px; height: 46px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 21px; margin-bottom: 14px; }
+    .stat-card .value { font-size: 30px; font-weight: 800; line-height: 1; letter-spacing: -.02em; }
+    .stat-card .label { color: var(--muted); font-size: 13px; margin-top: 6px; }
+    .stat-card .trend { position: absolute; right: 16px; top: 16px; font-size: 12px; }
+    .ic-indigo { background: #eef2ff; color: #4f46e5; }
+    .ic-green  { background: #ecfdf5; color: #059669; }
+    .ic-amber  { background: #fffbeb; color: #b45309; }
+    .ic-red    { background: #fef2f2; color: #dc2626; }
+    .ic-cyan   { background: #ecfeff; color: #0891b2; }
+    .ic-violet { background: #f5f3ff; color: #7c3aed; }
+
+    /* 筛选栏
+       注意：这里必须显式声明 flex-direction: row。
+       Bootstrap 的 .card 自带 flex-direction: column，而 .filter-bar 与 .card
+       特异性相同，若不显式覆盖，筛选控件会被纵向堆叠并水平居中。 */
+    .filter-bar {
+      display: flex;
+      flex-direction: row;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      padding: 14px 18px;
+    }
+    .filter-bar .form-control,
+    .filter-bar .form-select { width: auto; min-width: 160px; }
+    .filter-bar .input-group { width: auto; flex: 0 1 auto; }
+    .filter-bar .btn { white-space: nowrap; flex: 0 0 auto; }
+    .filter-bar .filter-sep { color: var(--muted); font-size: 13px; flex: 0 0 auto; }
+
+    .empty-state { text-align: center; padding: 48px 20px; color: var(--muted); }
+    .empty-state i { font-size: 44px; opacity: .35; display: block; margin-bottom: 12px; }
+
+    /* 消息提示 */
+    .toast-wrap { position: fixed; top: 76px; right: 24px; z-index: 1080; display: flex; flex-direction: column; gap: 10px; }
+    .app-alert { box-shadow: 0 10px 30px -12px rgba(15,23,42,.3); border: none; border-radius: 12px; }
+
+    /* 移动端 */
+    .backdrop { display: none; position: fixed; inset: 0; background: rgba(15,23,42,.5); z-index: 1035; }
+    #sidebarToggle { display: none; }
+    @media (max-width: 991.98px) {
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.show { transform: translateX(0); }
+      .backdrop.show { display: block; }
+      .main { margin-left: 0; }
+      #sidebarToggle { display: flex; }
+      .topbar .title { font-size: 16px; }
+      .content { padding: 16px; }
+      /* 小屏下页头允许换行，筛选控件改为弹性宽度，避免横向溢出 */
+      .page-head { flex-wrap: wrap; gap: 12px; }
+      .page-head h2 { font-size: 20px; }
+      .filter-bar { padding: 12px; gap: 8px; }
+      .filter-bar .form-control,
+      .filter-bar .form-select { min-width: 0; flex: 1 1 140px; }
+    }
+  </style>
 </head>
-<body class="bg-light">
-<nav class="navbar navbar-expand-lg navbar-dark bg-primary">
-  <div class="container-fluid">
-    <a class="navbar-brand" href="{% url 'wms:dashboard' %}">🏭 仓库管理系统</a>
-    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav">
-      <span class="navbar-toggler-icon"></span>
-    </button>
-    <div class="collapse navbar-collapse" id="nav">
-      <ul class="navbar-nav me-auto">
-        <li class="nav-item"><a class="nav-link {% if active == 'dashboard' %}active{% endif %}" href="{% url 'wms:dashboard' %}">首页</a></li>
-        <li class="nav-item"><a class="nav-link {% if active == 'stock' %}active{% endif %}" href="{% url 'wms:stock_list' %}">库存查询</a></li>
-        <li class="nav-item"><a class="nav-link {% if active == 'alerts' %}active{% endif %}" href="{% url 'wms:alert_list' %}">库存预警</a></li>
-        <li class="nav-item"><a class="nav-link {% if active == 'report' %}active{% endif %}" href="{% url 'wms:report' %}">统计报表</a></li>
-        <li class="nav-item"><a class="nav-link {% if active == 'bills' %}active{% endif %}" href="{% url 'wms:bill_list' %}">业务单据</a></li>
-        <li class="nav-item"><a class="nav-link" href="{% url 'wms:bill_create' %}">新建单据</a></li>
-        <li class="nav-item"><a class="nav-link" href="{% url 'wms:backup_create' %}">数据备份</a></li>
-      </ul>
-      <span class="navbar-text text-white">
-        当前用户：{{ user.username }}
-        <a class="text-white ms-2" href="/en/admin/">后台管理</a>
-      </span>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="logo"><i class="bi bi-box-seam-fill"></i></div>
+        <div>
+          <div class="name">仓库管理系统</div>
+          <div class="sub">WMS · Inventory</div>
+        </div>
+      </div>
+      <nav class="side-nav">
+        <div class="nav-group">
+          <div class="group-label">总览</div>
+          <a class="nav-item {% if active == 'dashboard' %}active{% endif %}" href="{% url 'wms:dashboard' %}"><i class="bi bi-speedometer2"></i>运营首页</a>
+          <a class="nav-item {% if active == 'stock' %}active{% endif %}" href="{% url 'wms:stock_list' %}"><i class="bi bi-box-seam"></i>库存查询</a>
+          <a class="nav-item {% if active == 'alerts' %}active{% endif %}" href="{% url 'wms:alert_list' %}"><i class="bi bi-exclamation-triangle"></i>库存预警</a>
+          <a class="nav-item {% if active == 'report' %}active{% endif %}" href="{% url 'wms:report' %}"><i class="bi bi-bar-chart-line"></i>统计报表</a>
+          <a class="nav-item {% if active == 'flow' %}active{% endif %}" href="{% url 'wms:flow_list' %}"><i class="bi bi-arrow-left-right"></i>库存流水</a>
+          <a class="nav-item {% if active == 'replenish' %}active{% endif %}" href="{% url 'wms:replenish' %}"><i class="bi bi-graph-up-arrow"></i>智能补货</a>
+        </div>
+        <div class="nav-group">
+          <div class="group-label">业务</div>
+          <a class="nav-item {% if active == 'bills' %}active{% endif %}" href="{% url 'wms:bill_list' %}"><i class="bi bi-receipt"></i>业务单据</a>
+          <a class="nav-item" href="{% url 'wms:bill_create' %}"><i class="bi bi-plus-square"></i>新建单据</a>
+        </div>
+        <div class="nav-group">
+          <div class="group-label">系统</div>
+          <a class="nav-item" href="{% url 'wms:backup_create' %}"><i class="bi bi-cloud-arrow-up"></i>数据备份</a>
+          <a class="nav-item {% if active == 'metrics' %}active{% endif %}" href="{% url 'wms:metrics' %}"><i class="bi bi-speedometer"></i>运行监控</a>
+          <a class="nav-item" href="/en/admin/" target="_blank"><i class="bi bi-gear"></i>后台管理</a>
+        </div>
+      </nav>
+      <div class="side-foot"><i class="bi bi-shield-check me-1"></i>Redis + MinIO 已启用</div>
+    </aside>
+    <div class="backdrop" id="backdrop"></div>
+
+    <div class="main">
+      <header class="topbar">
+        <button class="icon-btn" id="sidebarToggle" type="button" aria-label="菜单"><i class="bi bi-list"></i></button>
+        <h1 class="title">{% block page_title %}运营首页{% endblock %}</h1>
+        <div class="spacer"></div>
+        <a class="icon-btn" href="/en/admin/" title="后台管理" target="_blank"><i class="bi bi-grid"></i></a>
+        <a class="user-chip" href="/en/admin/">
+          <span class="avatar">{{ user.username|first|upper }}</span>
+          <span>{{ user.username }}</span>
+        </a>
+        <a class="icon-btn" href="/en/admin/logout/" title="退出登录"><i class="bi bi-box-arrow-right"></i></a>
+      </header>
+
+      <main class="content">
+        {% if messages %}
+        <div class="toast-wrap">
+          {% for m in messages %}
+          <div class="alert app-alert alert-{% if m.tags == 'error' %}danger{% else %}{{ m.tags|default:'success' }}{% endif %} mb-0" role="alert">
+            <i class="bi {% if m.tags == 'error' %}bi-x-circle{% elif m.tags == 'warning' %}bi-exclamation-circle{% else %}bi-check-circle{% endif %} me-1"></i>{{ m }}
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+        {% block content %}{% endblock %}
+      </main>
+
+      <footer class="app-footer">面向对象系统分析与设计 · 仓库管理系统 &copy; 2026</footer>
     </div>
   </div>
-</nav>
-<div class="container-fluid py-4">
-  {% block content %}{% endblock %}
-</div>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    // 侧边栏移动端切换
+    const sidebar = document.getElementById('sidebar');
+    const backdrop = document.getElementById('backdrop');
+    document.getElementById('sidebarToggle').addEventListener('click', () => {
+      sidebar.classList.toggle('show');
+      backdrop.classList.toggle('show');
+    });
+    backdrop.addEventListener('click', () => {
+      sidebar.classList.remove('show');
+      backdrop.classList.remove('show');
+    });
+
+    // ECharts 自适应 + 统一注册
+    window.__charts = [];
+    window.__registerChart = (c) => { window.__charts.push(c); return c; };
+    window.addEventListener('resize', () => window.__charts.forEach(c => c.resize()));
+
+    // 消息提示自动消失
+    document.querySelectorAll('.app-alert').forEach(el => {
+      setTimeout(() => { el.style.transition = 'opacity .4s'; el.style.opacity = '0'; setTimeout(() => el.remove(), 400); }, 3600);
+    });
+  </script>
+  {% block scripts %}{% endblock %}
 </body>
 </html>

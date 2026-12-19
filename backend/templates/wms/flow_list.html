@@ -1,0 +1,94 @@
+{% extends "wms/base.html" %}
+{% block title %}库存流水 - 仓库管理系统{% endblock %}
+{% block page_title %}库存流水{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div>
+    <h2>库存流水</h2>
+    <div class="lead">每笔库存变化的完整追溯：谁/何时/哪个单/数量/库位</div>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary" href="{% url 'wms:excel_export_stock' %}"><i class="bi bi-download me-1"></i>导出库存</a>
+  </div>
+</div>
+
+<form class="filter-bar panel mb-3" method="get">
+  <div class="input-group" style="width:auto">
+    <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+    <input class="form-control" name="product" placeholder="商品名称/编码" value="{{ product_q }}">
+  </div>
+  <select class="form-select" name="warehouse">
+    <option value="">全部仓库</option>
+    {% for w in warehouses %}<option value="{{ w.id }}" {% if warehouse_id == w.id|stringformat:"s" %}selected{% endif %}>{{ w.name }}</option>{% endfor %}
+  </select>
+  <select class="form-select" name="biz_type">
+    <option value="">全部类型</option>
+    {% for v,l in biz_types %}<option value="{{ v }}" {% if biz_type_sel == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+  </select>
+  <input type="date" class="form-control" name="date_from" value="{{ date_from }}" style="min-width:140px">
+  <span class="filter-sep">至</span>
+  <input type="date" class="form-control" name="date_to" value="{{ date_to }}" style="min-width:140px">
+  <button class="btn btn-primary" type="submit"><i class="bi bi-funnel me-1"></i>筛选</button>
+  <a class="btn btn-outline-secondary" href="{% url 'wms:flow_list' %}">重置</a>
+</form>
+
+<div class="card">
+  <div class="card-b" style="padding:0">
+    <div class="table-responsive">
+      <table class="table">
+        <thead><tr><th>时间</th><th>商品</th><th>仓库 / 库位</th><th>业务类型</th><th>变更数量</th><th>变更后</th><th>关联单据</th><th>操作人</th></tr></thead>
+        <tbody>
+        {% for r in rows %}
+          <tr>
+            <td class="text-muted" style="white-space:nowrap">{{ r.created_at|date:"Y-m-d H:i:s" }}</td>
+            <td>
+              <div class="fw-semibold">{{ r.product.name }}</div>
+              <div class="text-muted small">{{ r.product.code }}</div>
+            </td>
+            <td>
+              <div><i class="bi bi-building me-1 text-muted"></i>{{ r.warehouse.name }}</div>
+              <div class="text-muted small"><i class="bi bi-geo me-1"></i>{{ r.location.code }}</div>
+            </td>
+            <td>
+              {% if r.biz_type == "in" %}<span class="badge badge-success-soft">入库</span>
+              {% elif r.biz_type == "out" %}<span class="badge badge-soft">出库</span>
+              {% elif r.biz_type == "transfer_in" %}<span class="badge badge-neutral-soft">调拨入</span>
+              {% elif r.biz_type == "transfer_out" %}<span class="badge badge-neutral-soft">调拨出</span>
+              {% elif r.biz_type == "profit" %}<span class="badge badge-success-soft">盘盈</span>
+              {% else %}<span class="badge badge-danger-soft">盘亏</span>{% endif %}
+            </td>
+            <td>
+              {% if r.change_qty > 0 %}<span class="text-success fw-semibold">+{{ r.change_qty }}</span>
+              {% else %}<span class="text-danger fw-semibold">{{ r.change_qty }}</span>{% endif %}
+            </td>
+            <td><strong>{{ r.after_qty }}</strong></td>
+            <td>{% if r.bill %}<a href="{% url 'wms:bill_list' %}" class="text-decoration-none">{{ r.bill.bill_no }}</a>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+            <td>{{ r.operator.username }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="8"><div class="empty-state"><i class="bi bi-arrow-left-right"></i>暂无库存流水</div></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- 分页 -->
+{% if total_pages > 1 %}
+<nav class="mt-3 d-flex justify-content-between align-items-center">
+  <span class="text-muted small">共 {{ total }} 条，第 {{ page }} / {{ total_pages }} 页</span>
+  <ul class="pagination pagination-sm mb-0">
+    {% if page > 1 %}<li class="page-item"><a class="page-link" href="?page={{ page|add:'-1' }}&product={{ product_q }}&warehouse={{ warehouse_id }}&biz_type={{ biz_type_sel }}&date_from={{ date_from }}&date_to={{ date_to }}">上一页</a></li>{% endif %}
+    {% for p in page_range %}
+      {% if p == page %}<li class="page-item active"><span class="page-link">{{ p }}</span></li>
+      {% elif p > page|add:"-3" and p < page|add:"3" %}<li class="page-item"><a class="page-link" href="?page={{ p }}&product={{ product_q }}&warehouse={{ warehouse_id }}&biz_type={{ biz_type_sel }}&date_from={{ date_from }}&date_to={{ date_to }}">{{ p }}</a></li>
+      {% endif %}
+    {% endfor %}
+    {% if page < total_pages %}<li class="page-item"><a class="page-link" href="?page={{ page|add:'1' }}&product={{ product_q }}&warehouse={{ warehouse_id }}&biz_type={{ biz_type_sel }}&date_from={{ date_from }}&date_to={{ date_to }}">下一页</a></li>{% endif %}
+  </ul>
+</nav>
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,233 @@
+{% extends "wms/base.html" %}
+{% block title %}运行监控 · 仓库管理系统{% endblock %}
+{% block page_title %}运行监控{% endblock %}
+
+{% block content %}
+<style>
+  .ops-kpi {
+    border: 1px solid #e5e7eb; border-radius: 14px; background: #fff;
+    padding: 18px 20px; height: 100%;
+    transition: box-shadow .2s, transform .2s;
+  }
+  .ops-kpi:hover { box-shadow: 0 8px 24px rgba(15,23,42,.08); transform: translateY(-2px); }
+  .ops-kpi .label { font-size: 12px; color: #64748b; letter-spacing: .04em; text-transform: uppercase; }
+  .ops-kpi .value { font-size: 30px; font-weight: 700; line-height: 1.2; margin-top: 6px; color: #0f172a; }
+  .ops-kpi .value small { font-size: 14px; font-weight: 500; color: #64748b; }
+  .ops-kpi .hint { font-size: 12px; color: #94a3b8; margin-top: 4px; }
+  .ops-kpi.accent { background: linear-gradient(135deg, #4f46e5, #6366f1); border: none; }
+  .ops-kpi.accent .label, .ops-kpi.accent .hint { color: rgba(255,255,255,.75); }
+  .ops-kpi.accent .value { color: #fff; }
+  .ops-kpi.accent .value small { color: rgba(255,255,255,.75); }
+
+  .ops-card { border: 1px solid #e5e7eb; border-radius: 14px; background: #fff; padding: 20px 22px; }
+  .ops-card h6 { font-size: 14px; font-weight: 600; color: #334155; margin: 0 0 14px; }
+
+  .dot-live { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #22c55e; margin-right: 6px; animation: pulse 1.8s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+
+  .meter { height: 8px; border-radius: 6px; background: #f1f5f9; overflow: hidden; margin-top: 8px; }
+  .meter > span { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #4f46e5, #22c55e); transition: width .5s; }
+
+  .stat-line { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px dashed #eef2f7; font-size: 14px; }
+  .stat-line:last-child { border-bottom: none; }
+  .stat-line .k { color: #64748b; }
+  .stat-line .v { font-weight: 600; color: #0f172a; font-family: ui-monospace, monospace; }
+
+  .note { font-size: 12.5px; color: #64748b; line-height: 1.8; }
+  .note code { background: #f1f5f9; padding: 1px 6px; border-radius: 4px; color: #4f46e5; }
+</style>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div class="text-secondary" style="font-size:13px">
+    <span class="dot-live"></span>实时数据 · 每 3 秒自动刷新
+  </div>
+  <div class="d-flex gap-2">
+    <button class="btn btn-sm btn-outline-secondary" id="pauseBtn" type="button">
+      <i class="bi bi-pause-circle me-1"></i>暂停刷新
+    </button>
+    <form method="post" action="{% url 'wms:metrics_reset' %}" class="d-inline"
+          onsubmit="return confirm('确定清空全部运行指标？')">
+      {% csrf_token %}
+      <button class="btn btn-sm btn-outline-danger" type="submit">
+        <i class="bi bi-arrow-counterclockwise me-1"></i>重置指标
+      </button>
+    </form>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-3">
+    <div class="ops-kpi accent">
+      <div class="label">Redis 缓存命中率</div>
+      <div class="value" id="hitRate">{{ snapshot.cache.hit_rate }}<small>%</small></div>
+      <div class="hint">命中 {{ snapshot.cache.hit }} / 查询 {{ snapshot.cache.lookups }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="ops-kpi">
+      <div class="label">业务请求总数</div>
+      <div class="value" id="reqTotal">{{ snapshot.request.total }}</div>
+      <div class="hint">平均 <span id="avgMs">{{ snapshot.request.avg_ms }}</span> ms</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="ops-kpi">
+      <div class="label">响应耗时 P95</div>
+      <div class="value" id="p95">{% if snapshot.request.p95_ms %}{{ snapshot.request.p95_ms }}<small> ms</small>{% else %}-{% endif %}</div>
+      <div class="hint">P50 <span id="p50">{{ snapshot.request.p50_ms|default:"-" }}</span> ms · 桶上界近似</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="ops-kpi">
+      <div class="label">库存变更次数</div>
+      <div class="value" id="stockChange">{{ snapshot.stock.change }}</div>
+      <div class="hint">行锁等待 <span id="lockWait">{{ snapshot.stock.lock_wait }}</span> 次</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-7">
+    <div class="ops-card h-100">
+      <h6><i class="bi bi-bar-chart me-1 text-primary"></i>响应耗时分布（分桶直方图）</h6>
+      <div id="latencyChart" style="height: 280px;"></div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="ops-card h-100">
+      <h6><i class="bi bi-activity me-1 text-primary"></i>关键计数</h6>
+      <div class="stat-line"><span class="k">Redis 连接状态</span>
+        <span class="v" id="redisStatus">{% if snapshot.redis_ok %}<span style="color:#22c55e">● 正常</span>{% else %}<span style="color:#ef4444">● 异常</span>{% endif %}</span>
+      </div>
+      <div class="stat-line"><span class="k">缓存命中 / 未命中</span>
+        <span class="v"><span id="hitCnt">{{ snapshot.cache.hit }}</span> / <span id="missCnt">{{ snapshot.cache.miss }}</span></span>
+      </div>
+      <div class="stat-line"><span class="k">库存变更写入</span>
+        <span class="v" id="stockChange2">{{ snapshot.stock.change }}</span>
+      </div>
+      <div class="stat-line"><span class="k">库存不足被拒（防超卖）</span>
+        <span class="v" style="color:#ef4444" id="stockReject">{{ snapshot.stock.reject }}</span>
+      </div>
+      <div class="stat-line"><span class="k">行锁并发等待</span>
+        <span class="v" id="lockWait2">{{ snapshot.stock.lock_wait }}</span>
+      </div>
+      <div class="stat-line"><span class="k">4xx / 5xx 响应</span>
+        <span class="v"><span id="err4xx">{{ snapshot.request.err_4xx }}</span> / <span id="err5xx">{{ snapshot.request.err_5xx }}</span></span>
+      </div>
+      <div class="mt-3">
+        <div class="d-flex justify-content-between" style="font-size:12px;color:#64748b">
+          <span>缓存覆盖率</span><span id="hitRateBarLabel">{{ snapshot.cache.hit_rate }}%</span>
+        </div>
+        <div class="meter"><span id="hitRateBar" style="width: {{ snapshot.cache.hit_rate }}%"></span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="ops-card">
+  <h6><i class="bi bi-info-circle me-1 text-primary"></i>这些指标是怎么来的</h6>
+  <div class="note">
+    <p class="mb-2"><strong>缓存命中率</strong>：<code>get_stock_quantity()</code> 每次读库存时判断是否命中 Redis，命中/未命中各计一次。命中率高说明 cache-aside 策略在真实业务路径上生效。</p>
+    <p class="mb-2"><strong>响应耗时分布</strong>：中间件 <code>MetricsMiddleware</code> 记录每个业务请求的端到端耗时，按 <code>10 / 50 / 100 / 300 / 1000 ms</code> 分桶累计，P95 取桶上界近似。</p>
+    <p class="mb-2"><strong>库存不足被拒</strong>：<code>_change_stock()</code> 在 <code>after &lt; 0</code> 时抛异常前计数。并发压测时这个数字持续上涨、而库存从未为负，就是防超卖生效的直接证据。</p>
+    <p class="mb-0"><strong>行锁并发等待</strong>：<code>select_for_update()</code> 获取锁耗时超过 5ms 记为一次等待，反映真实并发冲突强度。</p>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const chart = echarts.init(document.getElementById('latencyChart'));
+  window.__registerChart(chart);
+
+  const BOUND_LABELS = ['≤10ms', '≤50ms', '≤100ms', '≤300ms', '≤1000ms', '>1000ms'];
+  const BOUND_KEYS = ['le10', 'le50', 'le100', 'le300', 'le1000', 'gt1000'];
+
+  function renderChart(buckets) {
+    const data = BOUND_KEYS.map(k => buckets[k] || 0);
+    chart.setOption({
+      grid: { left: 40, right: 20, top: 20, bottom: 40 },
+      tooltip: { trigger: 'axis' },
+      xAxis: {
+        type: 'category',
+        data: BOUND_LABELS,
+        axisLine: { lineStyle: { color: '#cbd5e1' } },
+        axisLabel: { color: '#64748b', fontSize: 11 }
+      },
+      yAxis: {
+        type: 'value',
+        splitLine: { lineStyle: { color: '#f1f5f9' } },
+        axisLabel: { color: '#94a3b8', fontSize: 11 }
+      },
+      series: [{
+        type: 'bar',
+        data: data,
+        barWidth: '48%',
+        itemStyle: {
+          borderRadius: [6, 6, 0, 0],
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            { offset: 0, color: '#6366f1' },
+            { offset: 1, color: '#a5b4fc' }
+          ])
+        },
+        label: { show: true, position: 'top', color: '#64748b', fontSize: 11 }
+      }]
+    }, true);
+  }
+
+  renderChart({{ snapshot.buckets|safe }});
+
+  // ---- 轮询刷新 ----
+  let paused = false;
+  const pauseBtn = document.getElementById('pauseBtn');
+  pauseBtn.addEventListener('click', () => {
+    paused = !paused;
+    pauseBtn.innerHTML = paused
+      ? '<i class="bi bi-play-circle me-1"></i>继续刷新'
+      : '<i class="bi bi-pause-circle me-1"></i>暂停刷新';
+    pauseBtn.classList.toggle('btn-outline-secondary', !paused);
+    pauseBtn.classList.toggle('btn-outline-success', paused);
+  });
+
+  function setText(id, val) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  }
+
+  async function refresh() {
+    if (paused) return;
+    try {
+      const res = await fetch('{% url "wms:metrics_json" %}', { headers: { 'X-Requested-With': 'fetch' } });
+      if (!res.ok) return;
+      const d = await res.json();
+
+      setText('hitRate', d.cache.hit_rate);
+      document.getElementById('hitRate').innerHTML = d.cache.hit_rate + '<small>%</small>';
+      setText('reqTotal', d.request.total);
+      setText('avgMs', d.request.avg_ms);
+      setText('p50', d.request.p50_ms ?? '-');
+      document.getElementById('p95').innerHTML = d.request.p95_ms ? d.request.p95_ms + '<small> ms</small>' : '-';
+      setText('stockChange', d.stock.change);
+      setText('stockChange2', d.stock.change);
+      setText('lockWait', d.stock.lock_wait);
+      setText('lockWait2', d.stock.lock_wait);
+      setText('hitCnt', d.cache.hit);
+      setText('missCnt', d.cache.miss);
+      setText('stockReject', d.stock.reject);
+      setText('err4xx', d.request.err_4xx);
+      setText('err5xx', d.request.err_5xx);
+      setText('hitRateBarLabel', d.cache.hit_rate + '%');
+      document.getElementById('hitRateBar').style.width = d.cache.hit_rate + '%';
+      document.getElementById('redisStatus').innerHTML = d.redis_ok
+        ? '<span style="color:#22c55e">● 正常</span>'
+        : '<span style="color:#ef4444">● 异常</span>';
+
+      renderChart(d.buckets);
+    } catch (e) { /* 轮询失败静默，下个周期重试 */ }
+  }
+
+  setInterval(refresh, 3000);
+})();
+</script>
+{% endblock %}

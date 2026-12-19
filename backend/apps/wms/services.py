@@ -1,6 +1,7 @@
 import hashlib
 import subprocess
 import tempfile
+import time
 from datetime import datetime
 
 from django.conf import settings
@@ -10,6 +11,7 @@ from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
 
+from . import metrics
 from .models import (
     AlertRecord,
     Backup,
@@ -56,7 +58,9 @@ def get_stock_quantity(product, warehouse, location):
     key = stock_cache_key(product.id, warehouse.id, location.id)
     value = cache.get(key)
     if value is not None:
+        metrics.record_cache_hit()
         return value
+    metrics.record_cache_miss()
     stock = Stock.objects.filter(product=product, warehouse=warehouse, location=location).first()
     qty = stock.quantity if stock else 0
     cache.set(key, qty, timeout=300)
@@ -82,11 +86,16 @@ def log_operation(user, op_type, content, request=None, result="成功"):
 def _change_stock(product, warehouse, location, change_qty, biz_type, operator, bill=None):
     """库存增减核心：select_for_update 行锁，写流水，删 Redis 缓存。"""
     with transaction.atomic():
+        lock_started = time.perf_counter()
         stock, _ = Stock.objects.select_for_update().get_or_create(
             product=product, warehouse=warehouse, location=location, defaults={"quantity": 0}
         )
+        # 行锁获取耗时超过 5ms 视为发生了并发等待，计入指标
+        if (time.perf_counter() - lock_started) * 1000 > 5:
+            metrics.record_lock_wait()
         after = stock.quantity + change_qty
         if after < 0:
+            metrics.record_stock_reject()
             raise ValueError(f"库存不足：{product.name} 当前 {stock.quantity}，需扣减 {-change_qty}")
         stock.quantity = after
         stock.save(update_fields=["quantity", "updated_at"])
@@ -101,6 +110,7 @@ def _change_stock(product, warehouse, location, change_qty, biz_type, operator, 
             operator=operator,
         )
         invalidate_stock_cache(product, warehouse, location)
+        metrics.record_stock_change()
         return stock
 
 
@@ -141,6 +151,7 @@ def handle_outbound(bill, operator):
             ).first()
             available = stock.quantity if stock else 0
             if available < item.quantity:
+                metrics.record_stock_reject()
                 raise ValueError(f"库存不足：{item.product.name} 可用 {available}，需 {item.quantity}")
         for item in bill.items.select_related("product", "location").all():
             _change_stock(item.product, bill.warehouse, item.location, -item.quantity, "out", operator, bill)
@@ -257,5 +268,5 @@ def create_backup(user):
         log_operation(user, "备份", f"创建备份 {task_name}")
         return backup
     except Exception as e:  # noqa: BLE001
-        Backup.objects.create(task_name=task_name, status="失败", result=str(e))
+        Backup.objects.create(task_name=task_name, status="失败", result=str(e)[:200])
         raise

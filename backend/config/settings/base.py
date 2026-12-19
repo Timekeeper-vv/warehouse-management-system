@@ -138,6 +138,8 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    # 请求耗时采集：靠前放置，覆盖完整业务链路；静态资源已在中间件内部跳过。
+    "wms.middleware.MetricsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -246,7 +248,7 @@ MEDIA_ROOT = BASE_DIR / "media"
 # =============================================================================
 
 LANGUAGE_CODE = "en"
-TIME_ZONE = "Asia/Tashkent"
+TIME_ZONE = "Asia/Shanghai"
 USE_I18N = True
 USE_TZ = True
 
