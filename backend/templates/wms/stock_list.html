@@ -31,7 +31,7 @@
   <div class="card-b" style="padding:0">
     <div class="table-responsive">
       <table class="table">
-        <thead><tr><th>商品编码</th><th>商品名称</th><th>仓库</th><th>库位</th><th>库存数量</th><th>更新时间</th></tr></thead>
+        <thead><tr><th>商品编码</th><th>商品名称</th><th>仓库</th><th>库位</th><th class="text-end">库存数量</th><th>更新时间</th></tr></thead>
         <tbody>
         {% for r in rows %}
           <tr>
@@ -39,7 +39,7 @@
             <td>{{ r.stock.product.name }}</td>
             <td><i class="bi bi-building me-1 text-muted"></i>{{ r.stock.warehouse.name }}</td>
             <td><i class="bi bi-geo me-1 text-muted"></i>{{ r.stock.location.code }}</td>
-            <td><strong class="fs-6">{{ r.cached_qty }}</strong> <span class="text-muted small">{{ r.stock.product.unit }}</span></td>
+            <td class="text-end"><strong class="fs-6">{{ r.cached_qty }}</strong> <span class="text-muted small">{{ r.stock.product.unit }}</span></td>
             <td class="text-muted">{{ r.stock.updated_at|date:"Y-m-d H:i" }}</td>
           </tr>
         {% empty %}

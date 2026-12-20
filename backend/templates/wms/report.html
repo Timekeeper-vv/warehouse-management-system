@@ -19,15 +19,15 @@
   <div class="card-b" style="padding:0">
     <div class="table-responsive">
       <table class="table">
-        <thead><tr><th>商品</th><th>单位</th><th>累计入库</th><th>累计出库</th><th>当前库存</th></tr></thead>
+        <thead><tr><th>商品</th><th>单位</th><th class="text-end">累计入库</th><th class="text-end">累计出库</th><th class="text-end">当前库存</th></tr></thead>
         <tbody>
         {% for r in rows %}
           <tr>
             <td><span class="fw-semibold">{{ r.product.name }}</span> <span class="badge badge-soft">{{ r.product.code }}</span></td>
             <td class="text-muted">{{ r.product.unit }}</td>
-            <td><span class="text-success"><i class="bi bi-box-arrow-in-down me-1"></i>+{{ r.inflow }}</span></td>
-            <td><span class="text-danger"><i class="bi bi-box-arrow-up me-1"></i>-{{ r.outflow }}</span></td>
-            <td><strong class="fs-6">{{ r.total }}</strong></td>
+            <td class="text-end"><span class="text-success"><i class="bi bi-box-arrow-in-down me-1"></i>+{{ r.inflow }}</span></td>
+            <td class="text-end"><span class="text-danger"><i class="bi bi-box-arrow-up me-1"></i>-{{ r.outflow }}</span></td>
+            <td class="text-end"><strong class="fs-6">{{ r.total }}</strong></td>
           </tr>
         {% empty %}
           <tr><td colspan="5"><div class="empty-state"><i class="bi bi-bar-chart"></i>暂无商品数据</div></td></tr>

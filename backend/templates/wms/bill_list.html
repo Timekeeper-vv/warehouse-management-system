@@ -54,12 +54,14 @@
             <td>{% if b.attachment %}<a class="icon-btn" style="width:32px;height:32px" href="{{ b.attachment.url }}" target="_blank" title="查看附件"><i class="bi bi-paperclip"></i></a>{% else %}<span class="text-muted">-</span>{% endif %}</td>
             <td class="text-muted">{{ b.created_at|date:"Y-m-d H:i" }}</td>
             <td class="text-end">
+              <div class="d-flex gap-1 justify-content-end">
               {% if b.status == "pending_approval" %}
               <form method="post" action="{% url 'wms:bill_reject' b.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit" title="驳回"><i class="bi bi-x"></i></button></form>
               <form method="post" action="{% url 'wms:bill_approve' b.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-success" type="submit"><i class="bi bi-check2 me-1"></i>审批</button></form>
               {% elif b.status == "pending_handle" %}
               <form method="post" action="{% url 'wms:bill_handle' b.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-success"><i class="bi bi-check2 me-1"></i>办理</button></form>
               {% else %}<span class="text-muted small">—</span>{% endif %}
+              </div>
             </td>
           </tr>
         {% empty %}

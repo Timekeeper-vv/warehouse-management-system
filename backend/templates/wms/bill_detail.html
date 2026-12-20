@@ -104,7 +104,7 @@
             <td>{% if it.location %}{{ it.location.code }}{% else %}-{% endif %}</td>
             <td class="text-end">{{ it.quantity }}</td>
             <td class="text-end">{{ it.price|default:"-" }}</td>
-            <td class="text-end fw-semibold">{{ it.amount|default:"-" }}</td>
+            <td class="text-end fw-semibold">{{ it.amount|floatformat:2|default:"-" }}</td>
           </tr>
         {% empty %}
           <tr><td colspan="8"><div class="empty-state"><i class="bi bi-inbox"></i>暂无明细</div></td></tr>
